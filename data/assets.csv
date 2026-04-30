@@ -1,0 +1,10 @@
+# INSTRUCTIONS: Replace placeholder rows with your actual Azure VM details.
+# criticality_tier: 1=crown jewel, 2=important, 3=standard, 4=dev/test
+# internet_facing: true or false
+# environment: prod, staging, or dev
+hostname,ip_address,criticality_tier,owner_team,internet_facing,environment
+az-vm-dc01.yourdomain.local,10.0.0.10,1,identity-team,false,prod
+az-vm-web01.yourdomain.local,10.0.1.20,2,web-team,true,prod
+az-vm-app01.yourdomain.local,10.0.1.21,2,app-team,false,prod
+az-vm-db01.yourdomain.local,10.0.2.30,1,dba-team,false,prod
+az-vm-dev01.yourdomain.local,10.0.3.40,4,dev-team,false,dev

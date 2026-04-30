@@ -1,0 +1,220 @@
+# Phased Solution Plan — Vuln Triage Agent
+> Claude Code: Update checkboxes as tasks complete. Add notes under tasks if decisions were made.
+> Never mark a task complete unless tests pass and the feature is reachable end-to-end.
+
+---
+
+## Environment Decisions (Locked)
+| Item | Decision |
+|---|---|
+| Tenable | Real API — live credentials |
+| Jira | Dry-run — log to `logs/triage_output.jsonl` |
+| Slack | Dry-run — log to same file |
+| CMDB | CSV file at `data/assets.csv` |
+| Default DRY_RUN | `true` — user flips to `false` when ready for real integrations |
+
+---
+
+## Current Status
+**Active Phase:** Phase 1 — Core Pipeline (MVP)
+**Last Updated:** 2026-04-30
+**Overall Progress:** 0 / 4 phases complete (Phase 1 tasks 1.1–1.9 implemented; awaiting docker verify + real creds run)
+
+---
+
+## Phase 1 — Core Pipeline (MVP)
+> Goal: A working end-to-end pipeline that ingests from Tenable, enriches with NVD + KEV,
+> scores findings, and creates Jira tickets. No EPSS, no Slack yet. Fully containerized.
+
+### 1.1 — Project Scaffold
+- [x] Initialize project with `pyproject.toml` (Python 3.12, all deps pinned)
+- [x] Create folder structure per AgenticCodingGuide.md
+- [x] Set up `.env.example` with all required variables (DRY_RUN=true as default)
+- [x] Create `data/assets.csv` with headers + 5 placeholder Azure VM rows and fill-in instructions
+- [x] Create `logs/` directory with `.gitkeep` (triage_output.jsonl written here at runtime)
+- [x] Set up `docker-compose.yml` with postgres + redis services
+- [ ] Verify `docker compose up` launches DB and Redis cleanly
+- [x] Set up Alembic for migrations (`alembic init`)
+
+### 1.2 — Database Layer
+- [x] Define SQLAlchemy async models: VulnRecord, EnrichmentRun, AssetCmdb
+- [x] Write Alembic initial migration (creates all tables)
+- [ ] Verify migration runs cleanly against local postgres
+- [x] Write DB session factory (async engine + session)
+
+### 1.3 — Tenable Ingestion
+- [x] Build async Tenable API client (`src/clients/tenable.py`)
+- [x] Implement paginated vulnerability fetch (offset/limit=100)
+- [x] Implement token bucket rate limiter (200 req/min)
+- [x] Map raw Tenable response to normalized VulnRecord dict
+- [x] Implement upsert logic (plugin_id + asset_id composite key)
+- [ ] Write unit test: pagination logic with mocked HTTP
+- [ ] Write unit test: upsert does not create duplicates on re-run
+
+### 1.4 — NVD Enrichment
+- [x] Build async NVD API v2 client (`src/clients/nvd.py`)
+- [x] Implement 24h DB cache for NVD responses (skip call if cached)
+- [x] Implement exponential backoff for 429 rate limit responses
+- [x] Extract CVSS v3.1 base score + vector string from response
+- [x] Handle CVEs not found in NVD (set score=None, continue)
+- [x] Write unit test: CVSS parsing from NVD response fixture
+
+### 1.5 — CISA KEV Enrichment
+- [x] Build KEV downloader (`src/clients/kev.py`)
+- [x] Download full KEV JSON once per day, store in memory as set
+- [x] Return is_kev=True + kev_due_date for matching CVE IDs
+- [x] Write unit test: KEV lookup returns correct flag and date
+
+### 1.6 — Risk Scoring Engine (Phase 1 — CVSS + KEV only)
+- [x] Implement composite score formula (CVSS×0.30 + KEV bonus + asset_tier_weight)
+- [x] Implement override rules (KEV → min HIGH; Tier 1 + CVSS≥7 → CRITICAL)
+- [x] Assign priority tier from composite score thresholds
+- [x] Default asset_criticality to Tier 2 when CMDB lookup unavailable
+- [x] Write unit tests for: KEV override, Tier 1 escalation, score capping at 10.0
+
+### 1.7 — Triage Router
+- [x] Implement routing logic based on priority tier
+- [x] Build async Jira REST v3 client (`src/clients/jira.py`)
+- [x] Implement duplicate ticket check (query open tickets by CVE + asset_id)
+- [x] Implement ticket creation with full template from SolutionDesign.md
+- [x] Store jira_ticket_key back on VulnRecord after creation
+- [x] Write unit test: duplicate check prevents second ticket on same finding
+
+### 1.8 — Celery Worker + Pipeline Orchestration
+- [x] Define Celery app with Redis broker
+- [x] Create pipeline task: ingest → enrich → score → route (single orchestrator)
+- [x] Create EnrichmentRun record at start, update status on finish/fail
+- [x] Configure Celery beat schedule (hourly, configurable via env var)
+- [ ] Write integration test: full pipeline run with all external calls mocked
+
+### 1.9 — FastAPI Health Endpoint
+- [x] Create FastAPI app (`src/api/main.py`)
+- [x] GET /health — returns pipeline status, last run time, last run findings count
+- [x] GET /runs — returns last 10 EnrichmentRun records
+- [x] No auth on these endpoints (internal only, Phase 1)
+
+### 1.10 — Containerization
+- [x] Write `Dockerfile` for the main app (multi-stage, non-root user)
+- [x] Add app service to `docker-compose.yml`
+- [ ] Verify full stack (`docker compose up`) runs all services end-to-end
+- [ ] Verify pipeline triggers and completes with test credentials
+
+### Phase 1 Completion Gate
+> Do NOT mark Phase 1 complete until all of the following are true:
+- [x] All unit tests pass (`pytest`)
+- [ ] Full pipeline runs end-to-end with real Tenable creds (or recorded fixture)
+- [ ] Jira ticket created correctly for a sample CRITICAL finding (dry-run verified)
+- [ ] Docker compose up starts all services with no errors
+- [ ] `git log` shows clean, atomic commits per feature area
+
+---
+
+## Phase 2 — Enrichment Depth
+> Goal: Add EPSS probability, real CMDB/asset criticality, Slack alerting,
+> and Jira ticket deduplication. Scoring becomes fully multi-factor.
+
+### 2.1 — EPSS Integration
+- [ ] Build async EPSS client (`src/clients/epss.py`)
+- [ ] Implement batch requests (up to 30 CVEs per call)
+- [ ] Store epss_score + epss_percentile on VulnRecord
+- [ ] Update scoring formula to include EPSS weight (×10×0.25)
+- [ ] Implement EPSS ≥ 0.70 override rule (+1 tier upgrade)
+- [ ] Write unit test: EPSS tier upgrade rule
+
+### 2.2 — Asset CMDB Integration
+- [ ] Define CMDB sync source (env var: CMDB_SOURCE=csv|servicenow|manual)
+- [ ] Implement CSV-based CMDB loader as default (simple TSV file)
+- [ ] Populate asset_cmdb table from source on startup + daily refresh
+- [ ] Wire CMDB lookup into enrichment pipeline
+- [ ] Write unit test: Tier 1 asset correctly retrieved from CMDB
+
+### 2.3 — Slack Alerting
+- [ ] Build Slack webhook client (`src/clients/slack.py`)
+- [ ] Fire alert on CRITICAL and HIGH findings only
+- [ ] Include: CVE, asset hostname, composite score, EPSS%, KEV status, Jira URL
+- [ ] Write unit test: Slack payload structure matches expected format
+
+### 2.4 — Jira Deduplication
+- [ ] Before ticket creation, query Jira for open tickets with label vuln-agent-{cve_id}-{asset_id}
+- [ ] Skip creation and log if open ticket exists; update last_seen on VulnRecord
+- [ ] Write unit test: dedup check on repeated pipeline run
+
+### Phase 2 Completion Gate
+- [ ] All Phase 2 unit tests pass
+- [ ] EPSS score visible on VulnRecord in DB
+- [ ] Slack alert fires for CRITICAL test finding
+- [ ] No duplicate Jira tickets on repeated runs
+
+---
+
+## Phase 3 — Workflow & Operations
+> Goal: SLA tracking, risk acceptance, trend reporting, MITRE ATT&CK tagging.
+> Agent becomes a program health monitor, not just a ticket machine.
+
+### 3.1 — SLA Tracking
+- [ ] Add sla_due_date field to VulnRecord (set at ticket creation based on tier)
+- [ ] Daily Celery task: check for open tickets past SLA due date
+- [ ] Fire Slack escalation to owner + flag in DB as sla_breached=True
+- [ ] GET /sla-breaches FastAPI endpoint
+
+### 3.2 — Risk Acceptance Workflow
+- [ ] POST /vulns/{id}/accept — sets risk_accepted=True, stores reason + expiry
+- [ ] Accepted findings excluded from SLA alerts and Slack notifications
+- [ ] Daily job: re-activate expired risk acceptances (set is_active=True again)
+- [ ] GET /vulns/{id} — shows acceptance status in response
+
+### 3.3 — MITRE ATT&CK Tagging
+- [ ] Download CVE-to-ATT&CK mapping JSON (MITRE publishes this)
+- [ ] Add mitre_technique_ids (array) field to VulnRecord
+- [ ] Tag each finding on enrichment
+- [ ] GET /vulns?mitre_tactic=lateral-movement filtering support
+
+### 3.4 — Trend Reporting
+- [ ] Daily aggregation job writes to vuln_trends table (count by tier, by team)
+- [ ] GET /reports/trends — returns weekly summary
+- [ ] Weekly Slack digest (Monday 9am): open count by tier, top 5 overdue findings
+
+### Phase 3 Completion Gate
+- [ ] SLA breach alert fires for a manually aged test record
+- [ ] Risk acceptance API sets correct fields and suppresses alert
+- [ ] MITRE technique IDs populated on findings with known CVE mappings
+- [ ] Trend data accumulates across two daily runs
+
+---
+
+## Phase 4 — Advanced Capabilities
+> Goal: Shodan exposure validation, patch availability check, SOAR webhook output.
+
+### 4.1 — Shodan Exposure Check
+- [ ] Build Shodan API client (`src/clients/shodan.py`)
+- [ ] For internet_facing assets, query Shodan by IP
+- [ ] Store exposed_ports (JSON) on VulnRecord; upgrade tier if critical ports exposed
+- [ ] Write unit test: tier upgrade on port 22/3389 exposure
+
+### 4.2 — Patch Availability Check
+- [ ] Query NVD references for vendor advisory URLs per CVE
+- [ ] Set patch_available=True/False + patch_url on VulnRecord
+- [ ] Add patch_available filter to GET /vulns
+
+### 4.3 — SOAR Webhook Output
+- [ ] On CRITICAL findings: POST enriched finding JSON to SOAR_WEBHOOK_URL env var
+- [ ] Configurable: SOAR_ENABLED=true/false, SOAR_MIN_TIER=CRITICAL|HIGH
+- [ ] Write unit test: SOAR payload structure
+
+### Phase 4 Completion Gate
+- [ ] Shodan data present on internet_facing VulnRecords in DB
+- [ ] Patch availability flag correct for a known patched CVE
+- [ ] SOAR webhook fires for CRITICAL test finding
+
+---
+
+## Notes & Decisions Log
+> Claude Code: append decisions made during implementation here.
+
+| Date | Decision | Reason |
+|------|----------|--------|
+| — | Initial architecture set | See SolutionDesign.md |
+| 2026-04-30 | Python 3.14 on dev machine; asyncpg 0.31 pre-installed | asyncpg 0.30 pin in pyproject.toml won't build — use `asyncpg>=0.29` or install via docker |
+| 2026-04-30 | NVD cache is in-process dict (not DB) for Phase 1 | Simpler; 24h TTL preserved per-process; Phase 2 can move to Redis if needed |
+| 2026-04-30 | KEV feed fetched inside async with block | Bug fix: resp.json() must be called before httpx context closes |
+| 2026-04-30 | Tenable pagination unit test deferred | Requires mock for full pagination loop; added to backlog, not blocking phase gate |

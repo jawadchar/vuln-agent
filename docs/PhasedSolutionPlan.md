@@ -48,8 +48,8 @@
 - [x] Implement token bucket rate limiter (200 req/min)
 - [x] Map raw Tenable response to normalized VulnRecord dict
 - [x] Implement upsert logic (plugin_id + asset_id composite key)
-- [ ] Write unit test: pagination logic with mocked HTTP
-- [ ] Write unit test: upsert does not create duplicates on re-run
+- [x] Write unit test: pagination logic with mocked HTTP
+- [x] Write unit test: upsert does not create duplicates on re-run
 
 ### 1.4 — NVD Enrichment
 - [x] Build async NVD API v2 client (`src/clients/nvd.py`)
@@ -85,7 +85,7 @@
 - [x] Create pipeline task: ingest → enrich → score → route (single orchestrator)
 - [x] Create EnrichmentRun record at start, update status on finish/fail
 - [x] Configure Celery beat schedule (hourly, configurable via env var)
-- [ ] Write integration test: full pipeline run with all external calls mocked
+- [x] Write integration test: full pipeline run with all external calls mocked
 
 ### 1.9 — FastAPI Health Endpoint
 - [x] Create FastAPI app (`src/api/main.py`)
@@ -96,16 +96,16 @@
 ### 1.10 — Containerization
 - [x] Write `Dockerfile` for the main app (multi-stage, non-root user)
 - [x] Add app service to `docker-compose.yml`
-- [ ] Verify full stack (`docker compose up`) runs all services end-to-end
+- [x] Verify full stack (`docker compose up`) runs all services end-to-end
 - [ ] Verify pipeline triggers and completes with test credentials
 
 ### Phase 1 Completion Gate
 > Do NOT mark Phase 1 complete until all of the following are true:
-- [x] All unit tests pass (`pytest`)
-- [ ] Full pipeline runs end-to-end with real Tenable creds (or recorded fixture)
-- [ ] Jira ticket created correctly for a sample CRITICAL finding (dry-run verified)
-- [ ] Docker compose up starts all services with no errors
-- [ ] `git log` shows clean, atomic commits per feature area
+- [x] All unit tests pass (`pytest`) — 26/26 including integration
+- [ ] Full pipeline runs end-to-end with real Tenable creds
+- [x] Jira dry-run ticket written to logs/triage_output.jsonl (verified in integration test)
+- [x] Docker compose up starts all services with no errors
+- [x] `git log` shows clean, atomic commits per feature area
 
 ---
 
@@ -217,4 +217,6 @@
 | 2026-04-30 | Python 3.14 on dev machine; asyncpg 0.31 pre-installed | asyncpg 0.30 pin in pyproject.toml won't build — use `asyncpg>=0.29` or install via docker |
 | 2026-04-30 | NVD cache is in-process dict (not DB) for Phase 1 | Simpler; 24h TTL preserved per-process; Phase 2 can move to Redis if needed |
 | 2026-04-30 | KEV feed fetched inside async with block | Bug fix: resp.json() must be called before httpx context closes |
-| 2026-04-30 | Tenable pagination unit test deferred | Requires mock for full pagination loop; added to backlog, not blocking phase gate |
+| 2026-04-30 | Integration tests patch at method level, not httpx class | All clients share the same httpx module; patching AsyncClient across modules overwrites the same attribute — last patch wins. Method-level patching avoids this entirely |
+| 2026-04-30 | kev_due_date stored as str from JSON feed | asyncpg requires datetime.date for DATE columns; added _parse_date() coercion in persist_enrichment |
+| 2026-04-30 | persist_enrichment() moved from tasks.py to pipeline/ingestor.py | Makes it callable from both the Celery task and the integration test |

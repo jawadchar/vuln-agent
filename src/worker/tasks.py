@@ -25,7 +25,7 @@ async def _run_pipeline_async() -> dict:
     from src.db.engine import AsyncSessionLocal
     from src.db.models import EnrichmentRun
     from src.pipeline.enrichment import enrich, load_cmdb
-    from src.pipeline.ingestor import ingest
+    from src.pipeline.ingestor import ingest, persist_enrichment
     from src.pipeline.router import route
 
     load_cmdb()
@@ -50,9 +50,8 @@ async def _run_pipeline_async() -> dict:
                 routed = await route(f)
                 if routed.get("jira_status") == "CREATED":
                     tickets_created += 1
-
-                # Persist enrichment results back to DB
-                await _update_record(session, f)
+                await persist_enrichment(session, routed)
+            await session.commit()
 
             run.tickets_created = tickets_created
             run.status = "SUCCESS"
@@ -79,36 +78,6 @@ async def _run_pipeline_async() -> dict:
         "findings_enriched": run.findings_enriched,
         "tickets_created": run.tickets_created,
     }
-
-
-async def _update_record(session, record: dict) -> None:
-    """Write enrichment + scoring results back to the VulnRecord row."""
-    from sqlalchemy import update
-    from src.db.models import VulnRecord
-
-    stmt = (
-        update(VulnRecord)
-        .where(
-            VulnRecord.tenable_plugin_id == record["tenable_plugin_id"],
-            VulnRecord.asset_id == record["asset_id"],
-        )
-        .values(
-            cvss_base_score=record.get("cvss_base_score"),
-            cvss_vector=record.get("cvss_vector"),
-            is_kev=record.get("is_kev", False),
-            kev_due_date=record.get("kev_due_date"),
-            epss_score=record.get("epss_score"),
-            epss_percentile=record.get("epss_percentile"),
-            asset_criticality=record.get("asset_criticality"),
-            asset_internet_facing=record.get("asset_internet_facing", False),
-            composite_score=record.get("composite_score"),
-            priority_tier=record.get("priority_tier"),
-            jira_ticket_key=record.get("jira_ticket_key"),
-            jira_ticket_url=record.get("jira_ticket_url"),
-            jira_status=record.get("jira_status", "NONE"),
-        )
-    )
-    await session.execute(stmt)
 
 
 # Beat schedule — configurable via PIPELINE_SCHEDULE_HOURS

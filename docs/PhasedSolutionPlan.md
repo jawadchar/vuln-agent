@@ -33,13 +33,13 @@
 - [x] Create `data/assets.csv` with headers + 5 placeholder Azure VM rows and fill-in instructions
 - [x] Create `logs/` directory with `.gitkeep` (triage_output.jsonl written here at runtime)
 - [x] Set up `docker-compose.yml` with postgres + redis services
-- [ ] Verify `docker compose up` launches DB and Redis cleanly
+- [x] Verify `docker compose up` launches DB and Redis cleanly
 - [x] Set up Alembic for migrations (`alembic init`)
 
 ### 1.2 — Database Layer
 - [x] Define SQLAlchemy async models: VulnRecord, EnrichmentRun, AssetCmdb
 - [x] Write Alembic initial migration (creates all tables)
-- [ ] Verify migration runs cleanly against local postgres
+- [x] Verify migration runs cleanly against local postgres
 - [x] Write DB session factory (async engine + session)
 
 ### 1.3 — Tenable Ingestion

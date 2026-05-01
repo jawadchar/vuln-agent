@@ -32,6 +32,7 @@ dev = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = ["integration: requires docker compose up -d postgres redis"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]

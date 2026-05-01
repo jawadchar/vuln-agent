@@ -1,9 +1,9 @@
-"""Tenable ingestion layer — fetch, normalize, and upsert to DB."""
+"""Tenable ingestion layer — fetch, normalize, upsert, and persist enrichment."""
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,13 +49,9 @@ async def ingest(session: AsyncSession) -> list[dict[str, Any]]:
                         "cvss_vector": f.get("cvss_vector"),
                     },
                 )
-                .returning(VulnRecord)
             )
-            result = await session.execute(stmt)
-            row = result.fetchone()
-            if row:
-                record_dict = {c.name: getattr(row[0], c.name) for c in VulnRecord.__table__.columns}
-                upserted.append(record_dict)
+            await session.execute(stmt)
+            upserted.append(f)
         except Exception as exc:
             logger.error(
                 "DB upsert failed",
@@ -69,3 +65,39 @@ async def ingest(session: AsyncSession) -> list[dict[str, Any]]:
     await session.commit()
     logger.info("Ingestion complete", extra={"upserted": len(upserted)})
     return upserted
+
+
+async def persist_enrichment(session: AsyncSession, record: dict[str, Any]) -> None:
+    """Write enrichment + scoring results back to the VulnRecord row."""
+    stmt = (
+        update(VulnRecord)
+        .where(
+            VulnRecord.tenable_plugin_id == record["tenable_plugin_id"],
+            VulnRecord.asset_id == record["asset_id"],
+        )
+        .values(
+            cvss_base_score=record.get("cvss_base_score"),
+            cvss_vector=record.get("cvss_vector"),
+            is_kev=record.get("is_kev", False),
+            kev_due_date=_parse_date(record.get("kev_due_date")),
+            epss_score=record.get("epss_score"),
+            epss_percentile=record.get("epss_percentile"),
+            asset_criticality=record.get("asset_criticality"),
+            asset_internet_facing=record.get("asset_internet_facing", False),
+            composite_score=record.get("composite_score"),
+            priority_tier=record.get("priority_tier"),
+            jira_ticket_key=record.get("jira_ticket_key"),
+            jira_ticket_url=record.get("jira_ticket_url"),
+            jira_status=record.get("jira_status", "NONE"),
+        )
+    )
+    await session.execute(stmt)
+
+
+def _parse_date(value: "str | date | None") -> "date | None":
+    if value is None or isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError:
+        return None

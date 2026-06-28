@@ -17,6 +17,25 @@ _CACHE_TTL = timedelta(hours=24)
 _BACKOFF_BASE = 2.0
 _BACKOFF_MAX = 60.0
 
+# NVD rate limits: 5 req/30s without key, 50 req/30s with key.
+# We pace ourselves proactively to avoid hitting 429s at all.
+# These are set at import time; NvdClient reads settings.nvd_api_key.
+_RATE_NO_KEY = 30.0 / 5    # 6s between requests
+_RATE_WITH_KEY = 30.0 / 50  # 0.6s between requests
+_nvd_last_call: float = 0.0
+
+
+async def _nvd_rate_limit(has_key: bool) -> None:
+    """Global NVD rate limiter — proactively paces calls to stay under quota."""
+    global _nvd_last_call
+    import time
+    interval = _RATE_WITH_KEY if has_key else _RATE_NO_KEY
+    now = time.monotonic()
+    wait = interval - (now - _nvd_last_call)
+    if wait > 0:
+        await asyncio.sleep(wait)
+    _nvd_last_call = time.monotonic()
+
 
 class NvdClient:
     """Client for NVD API v2 — fetches CVSS v3.1 data per CVE."""
@@ -44,8 +63,10 @@ class NvdClient:
 
     async def _fetch(self, cve_id: str) -> dict[str, Any] | None:
         backoff = 1.0
+        has_key = bool(settings.nvd_api_key)
         async with httpx.AsyncClient(timeout=20.0) as client:
             while True:
+                await _nvd_rate_limit(has_key)
                 try:
                     resp = await client.get(
                         settings.nvd_base_url,

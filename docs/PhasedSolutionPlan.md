@@ -102,7 +102,7 @@
 ### Phase 1 Completion Gate
 > Do NOT mark Phase 1 complete until all of the following are true:
 - [x] All unit tests pass (`pytest`) — 26/26 including integration
-- [ ] Full pipeline runs end-to-end with real Tenable creds
+- [x] Full pipeline runs end-to-end with real Tenable creds  — 14,866 findings ingested, 131 HIGH (all KEV), 490 MEDIUM, score range 2.00–7.94
 - [x] Jira dry-run ticket written to logs/triage_output.jsonl (verified in integration test)
 - [x] Docker compose up starts all services with no errors
 - [x] `git log` shows clean, atomic commits per feature area

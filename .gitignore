@@ -9,5 +9,15 @@ build/
 .coverage
 htmlcov/
 logs/*.jsonl
+logs/*.jsonl.*
 logs/*.log
 *.sqlite3
+
+# Claude Code local settings and session state
+.claude/
+
+# Per-run eval outputs — recordings ship, results do not
+evals/results/
+
+# Ad-hoc archives / scratch
+*.zip

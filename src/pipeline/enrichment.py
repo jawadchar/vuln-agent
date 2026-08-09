@@ -67,6 +67,7 @@ async def enrich(record: dict[str, Any]) -> dict[str, Any]:
             if nvd_data:
                 record["cvss_base_score"] = nvd_data.get("cvss_base_score") or record.get("cvss_base_score")
                 record["cvss_vector"] = nvd_data.get("cvss_vector") or record.get("cvss_vector")
+                record["cwe_id"] = nvd_data.get("cwe_id") or record.get("cwe_id")
         except Exception as exc:
             logger.error("NVD enrichment error", extra={"cve_id": cve_id, "error": str(exc)})
     else:
@@ -94,7 +95,11 @@ async def enrich(record: dict[str, Any]) -> dict[str, Any]:
         is_kev=record.get("is_kev", False),
         asset_criticality=record.get("asset_criticality"),
     )
-    record["composite_score"] = score
+    # base_composite_score is the deterministic anchor. Immutable after this
+    # point — the chain layer writes to chain_adjusted_score, never back here.
+    record["base_composite_score"] = score
+    # Default chain_adjusted_score to the base until the chain layer runs.
+    record["chain_adjusted_score"] = score
     record["priority_tier"] = priority
 
     logger.info(

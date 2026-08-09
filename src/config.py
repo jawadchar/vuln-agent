@@ -52,5 +52,19 @@ class Settings:
     triage_output_log: str = os.getenv("TRIAGE_OUTPUT_LOG", "logs/triage_output.jsonl")
     pipeline_schedule_hours: int = int(os.getenv("PIPELINE_SCHEDULE_HOURS", "1"))
 
+    # Chain analysis layer
+    anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
+    chain_analysis_enabled: bool = os.getenv("CHAIN_ANALYSIS_ENABLED", "false").lower() == "true"
+    chain_min_findings: int = int(os.getenv("CHAIN_MIN_FINDINGS", "2"))
+    chain_min_severity: str = os.getenv("CHAIN_MIN_SEVERITY", "MEDIUM")
+    chain_max_findings_per_prompt: int = int(os.getenv("CHAIN_MAX_FINDINGS_PER_PROMPT", "40"))
+    chain_max_adjustment: float = float(os.getenv("CHAIN_MAX_ADJUSTMENT", "2.0"))
+    chain_model: str = os.getenv("CHAIN_MODEL", "claude-haiku-4-5")
+    chain_prompt_version: str = os.getenv("CHAIN_PROMPT_VERSION", "v1")
+
+    # Fixture verification
+    fixture_verification_max_age_days: int = int(os.getenv("FIXTURE_VERIFICATION_MAX_AGE_DAYS", "30"))
+    fixture_verification_schedule_days: int = int(os.getenv("FIXTURE_VERIFICATION_SCHEDULE_DAYS", "7"))
+
 
 settings = Settings()

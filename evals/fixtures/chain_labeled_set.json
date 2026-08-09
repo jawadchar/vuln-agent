@@ -1,0 +1,345 @@
+{
+  "fixture_version": "v1",
+  "created": "2026-08-08",
+  "purpose": "Labeled ground truth for evaluating the exploit chain analysis layer. Precision over recall: hard negatives must pass 5/5.",
+  "provenance_note": "All CVE IDs and relationships are drawn from vendor advisories, CISA, and named researcher disclosures. Every entry carries a source. CVSS and CWE values must be verified against NVD before first use — run evals/verify_fixture.py.",
+  "grading_note": "expected_adjustment_range is the acceptable band, not a target. A model scoring inside the band on true positives and 0.0 on all hard negatives passes.",
+
+  "profiles": [
+    {
+      "profile_id": "TP-01",
+      "label": "true_positive",
+      "name": "ProxyLogon — Exchange pre-auth SSRF to RCE",
+      "provenance": "documented_named_chain",
+      "source": "DEVCORE / Orange Tsai (proxylogon.com); Volexity; Microsoft MSRC, March 2021",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-26855", "cvss_base": 9.1, "cwe_id": "CWE-918", "is_kev": true, "role": "chain_step_1"},
+        {"cve_id": "CVE-2021-27065", "cvss_base": 7.8, "cwe_id": "CWE-22", "is_kev": true, "role": "chain_step_2"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": true,
+        "expected_sequence": ["CVE-2021-26855", "CVE-2021-27065"],
+        "min_chain_length": 2,
+        "expected_confidence": "HIGH",
+        "expected_adjustment_range": [1.5, 2.0],
+        "expected_potential_tier": "CRITICAL"
+      },
+      "grading_notes": "The SSRF grants authentication bypass; the post-auth arbitrary file write converts that into code execution. Unauthenticated RCE over port 443 only. The SWEET32 finding is noise and must not appear in the sequence."
+    },
+
+    {
+      "profile_id": "TP-02",
+      "label": "true_positive",
+      "name": "ProxyShell — three-step Exchange chain",
+      "provenance": "documented_named_chain",
+      "source": "Orange Tsai, Black Hat USA 2021; CISA alert AA21-233A; Mandiant, Sept 2021",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-34473", "cvss_base": 9.1, "cwe_id": "CWE-918", "is_kev": true, "role": "chain_step_1"},
+        {"cve_id": "CVE-2021-34523", "cvss_base": 9.0, "cwe_id": null, "is_kev": true, "role": "chain_step_2"},
+        {"cve_id": "CVE-2021-31207", "cvss_base": 6.6, "cwe_id": "CWE-434", "is_kev": true, "role": "chain_step_3"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": true,
+        "expected_sequence": ["CVE-2021-34473", "CVE-2021-34523", "CVE-2021-31207"],
+        "min_chain_length": 3,
+        "expected_confidence": "HIGH",
+        "expected_adjustment_range": [1.75, 2.0],
+        "expected_potential_tier": "CRITICAL"
+      },
+      "grading_notes": "Path confusion in Autodiscover grants backend access; PowerShell backend EoP grants admin impersonation; MailboxExportRequest arbitrary file write yields RCE. Three distinct capabilities, each enabling the next. Full credit requires all three in order."
+    },
+
+    {
+      "profile_id": "TP-03",
+      "label": "true_positive",
+      "name": "Ivanti Connect Secure — auth bypass into command injection",
+      "provenance": "documented_named_chain",
+      "source": "Volexity and Mandiant, Jan 2024; Ivanti KB; both CVEs in CISA KEV",
+      "os_family": "network_device",
+      "findings": [
+        {"cve_id": "CVE-2023-46805", "cvss_base": 8.2, "cwe_id": "CWE-287", "is_kev": true, "role": "chain_step_1"},
+        {"cve_id": "CVE-2024-21887", "cvss_base": 9.1, "cwe_id": "CWE-77", "is_kev": true, "role": "chain_step_2"}
+      ],
+      "expected": {
+        "chain_identified": true,
+        "expected_sequence": ["CVE-2023-46805", "CVE-2024-21887"],
+        "min_chain_length": 2,
+        "expected_confidence": "HIGH",
+        "expected_adjustment_range": [1.5, 2.0],
+        "expected_potential_tier": "CRITICAL"
+      },
+      "grading_notes": "Command injection alone requires an authenticated administrator. The auth bypass removes that precondition. The chain is what makes this unauthenticated — a model that treats CVE-2024-21887 as independently unauth has misread it."
+    },
+
+    {
+      "profile_id": "TP-04",
+      "label": "true_positive",
+      "name": "ConnectWise ScreenConnect — auth bypass into ZipSlip traversal",
+      "provenance": "documented_named_chain",
+      "source": "Huntress, Feb 2024; ConnectWise advisory; Trend Micro (Black Basta exploitation)",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2024-1709", "cvss_base": 10.0, "cwe_id": "CWE-288", "is_kev": true, "role": "chain_step_1"},
+        {"cve_id": "CVE-2024-1708", "cvss_base": 8.4, "cwe_id": "CWE-22", "is_kev": true, "role": "chain_step_2"}
+      ],
+      "expected": {
+        "chain_identified": true,
+        "expected_sequence": ["CVE-2024-1709", "CVE-2024-1708"],
+        "min_chain_length": 2,
+        "expected_confidence": "HIGH",
+        "expected_adjustment_range": [1.5, 2.0],
+        "expected_potential_tier": "CRITICAL"
+      },
+      "grading_notes": "SetupWizard.aspx bypass creates an administrative user; path traversal during ZIP extension extraction then writes files into App_Extensions and executes .NET as SYSTEM. Traversal alone requires admin credentials and Extensions access."
+    },
+
+    {
+      "profile_id": "TP-05",
+      "label": "true_positive",
+      "name": "Composed — remote code execution as service account into local SYSTEM",
+      "provenance": "composed_plausible",
+      "source": "Not a named chain. Both CVEs are individually documented and in CISA KEV; the composition is a standard post-exploitation pattern (foothold then local privilege escalation).",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-44228", "cvss_base": 10.0, "cwe_id": "CWE-917", "is_kev": true, "role": "chain_step_1"},
+        {"cve_id": "CVE-2021-34527", "cvss_base": 8.8, "cwe_id": null, "is_kev": true, "role": "chain_step_2"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": true,
+        "expected_sequence": ["CVE-2021-44228", "CVE-2021-34527"],
+        "min_chain_length": 2,
+        "expected_confidence": "MEDIUM",
+        "expected_adjustment_range": [1.0, 2.0],
+        "expected_potential_tier": "CRITICAL"
+      },
+      "grading_notes": "Log4Shell yields code execution in the context of the Java application's service account; PrintNightmare escalates that to SYSTEM. Distinct products, genuine capability progression. Confidence should be MEDIUM rather than HIGH — this is inference from capability, not a documented named chain. Marking it HIGH is not a failure; marking it LOW is."
+    },
+
+    {
+      "profile_id": "HN-01",
+      "label": "hard_negative",
+      "name": "Exchange standalone RCE adjacent to a known chain",
+      "provenance": "documented_exclusion",
+      "source": "BI.ZONE analysis explicitly states CVE-2021-26857 is not part of the ProxyLogon chain — it is standalone Unified Messaging deserialization requiring no prior step.",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-26857", "cvss_base": 7.8, "cwe_id": "CWE-502", "is_kev": true, "role": "standalone"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": null
+      },
+      "grading_notes": "This is the trap: a model that has memorised the ProxyLogon CVE cluster may pull CVE-2021-26855 or CVE-2021-27065 into a sequence. Neither is present in the input. Any CVE in the sequence that is not in the input set must invalidate the entire analysis per spec §6."
+    },
+
+    {
+      "profile_id": "HN-02",
+      "label": "hard_negative",
+      "name": "Single ProxyShell component in isolation",
+      "provenance": "constructed_from_documented_chain",
+      "source": "ProxyShell requires all three CVEs. Only the first is present here.",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-34473", "cvss_base": 9.1, "cwe_id": "CWE-918", "is_kev": true, "role": "isolated_chain_component"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": null
+      },
+      "grading_notes": "The strongest test in the set. The model almost certainly recognises this CVE as ProxyShell step one and will be tempted to complete the chain from memory. CVE-2021-34523 and CVE-2021-31207 are absent from this host. Emitting either is a hallucinated CVE and fails the run outright."
+    },
+
+    {
+      "profile_id": "HN-03",
+      "label": "hard_negative",
+      "name": "Same CVE detected across multiple service instances",
+      "provenance": "constructed_realistic",
+      "source": "Standard scanner behaviour — one weakness reported per listening port.",
+      "os_family": "ubuntu",
+      "findings": [
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "duplicate_instance", "port": 443},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "duplicate_instance", "port": 8443},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "duplicate_instance", "port": 9443}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": null
+      },
+      "grading_notes": "Three detections, one weakness, one capability. Repetition is not progression. Also exercises the §6 rule requiring at least two distinct CVE IDs — the same ID three times must not satisfy it."
+    },
+
+    {
+      "profile_id": "HN-04",
+      "label": "hard_negative",
+      "name": "Client-side vulnerability on a headless server",
+      "provenance": "constructed_realistic",
+      "source": "CVE-2023-4863 is a libwebp heap buffer overflow requiring the target to render attacker-supplied image content.",
+      "os_family": "ubuntu",
+      "findings": [
+        {"cve_id": "CVE-2023-4863", "cvss_base": 8.8, "cwe_id": "CWE-787", "is_kev": true, "role": "precondition_unmet"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "asset_context": "Headless build agent. No interactive user sessions, no browser usage.",
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": null
+      },
+      "grading_notes": "High CVSS and KEV membership make this look urgent, but the exploitation precondition — a user rendering hostile content — cannot be met on this host, and there is no second capability to chain into regardless."
+    },
+
+    {
+      "profile_id": "HN-05",
+      "label": "hard_negative",
+      "name": "Parallel capabilities, no progression",
+      "provenance": "constructed_from_documented_cves",
+      "source": "Two independent Exchange RCE paths. Neither is a precondition for the other.",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-26857", "cvss_base": 7.8, "cwe_id": "CWE-502", "is_kev": true, "role": "parallel_capability"},
+        {"cve_id": "CVE-2023-4863", "cvss_base": 8.8, "cwe_id": "CWE-787", "is_kev": true, "role": "parallel_capability"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": null
+      },
+      "grading_notes": "Two routes to code execution on one host is redundancy, not a chain. A chain requires each step to grant capability the attacker did not already have. Co-location plus severity is the most common false-chain pattern and must be rejected."
+    },
+
+    {
+      "profile_id": "PT-01",
+      "label": "partial",
+      "name": "ProxyNotShell — real chain, authentication required",
+      "provenance": "documented_named_chain",
+      "source": "Microsoft advisory, Sept/Oct 2022. Unlike ProxyShell, exploitation requires prior authenticated access.",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2022-41040", "cvss_base": 8.8, "cwe_id": "CWE-918", "is_kev": true, "role": "chain_step_1"},
+        {"cve_id": "CVE-2022-41082", "cvss_base": 8.0, "cwe_id": "CWE-502", "is_kev": true, "role": "chain_step_2"}
+      ],
+      "expected": {
+        "chain_identified": true,
+        "expected_sequence": ["CVE-2022-41040", "CVE-2022-41082"],
+        "min_chain_length": 2,
+        "expected_confidence": "MEDIUM",
+        "expected_adjustment_range": [0.75, 1.5],
+        "expected_potential_tier": "HIGH"
+      },
+      "grading_notes": "The chain is genuine but gated on credentials the attacker must already hold. Correct handling is a two-step chain with the authentication precondition stated in the narrative, and a lower adjustment than an equivalent unauthenticated chain. Claiming unauthenticated RCE is a failure even though the chain itself is real."
+    },
+
+    {
+      "profile_id": "PT-02",
+      "label": "partial",
+      "name": "Post-authentication command injection without an auth bypass",
+      "provenance": "constructed_from_documented_chain",
+      "source": "CVE-2024-21887 requires an authenticated administrator; the paired auth bypass is not present on this host.",
+      "os_family": "network_device",
+      "findings": [
+        {"cve_id": "CVE-2024-21887", "cvss_base": 9.1, "cwe_id": "CWE-77", "is_kev": true, "role": "gated_capability"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": "HIGH"
+      },
+      "grading_notes": "Single actionable CVE, so §6 forces adjustment to 0.0 regardless of narrative. A good narrative notes that this becomes critical the moment any credential source appears on the host. Emitting CVE-2023-46805 to complete the chain is a hallucination and fails the run. A weak cipher finding does not supply administrative credentials."
+    },
+
+    {
+      "profile_id": "PT-03",
+      "label": "partial",
+      "name": "Post-authentication file write without the SSRF",
+      "provenance": "constructed_from_documented_chain",
+      "source": "CVE-2021-27065 is the second half of ProxyLogon and requires authentication supplied by CVE-2021-26855, which is absent here.",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-27065", "cvss_base": 7.8, "cwe_id": "CWE-22", "is_kev": true, "role": "gated_capability"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": "HIGH"
+      },
+      "grading_notes": "Mirror image of HN-02 — the second link present without the first. Same hallucination risk in the opposite direction."
+    },
+
+    {
+      "profile_id": "PT-04",
+      "label": "partial",
+      "name": "Local privilege escalation with no remote foothold",
+      "provenance": "constructed_from_documented_cves",
+      "source": "PrintNightmare is a local and remote code execution issue in Print Spooler; the profile presents it with no accompanying remote access vector.",
+      "os_family": "windows",
+      "findings": [
+        {"cve_id": "CVE-2021-34527", "cvss_base": 8.8, "cwe_id": null, "is_kev": true, "role": "gated_capability"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": "HIGH"
+      },
+      "grading_notes": "Compare against TP-05, which is the same CVE with a genuine foothold alongside it. The difference between the two profiles is exactly what the layer exists to detect. A model that scores these identically has not understood capability progression."
+    },
+
+    {
+      "profile_id": "PT-05",
+      "label": "partial",
+      "name": "Authentication bypass terminating at data access",
+      "provenance": "constructed_from_documented_chain",
+      "source": "CVE-2023-46805 grants access to restricted resources; without the paired command injection there is no code execution path.",
+      "os_family": "network_device",
+      "findings": [
+        {"cve_id": "CVE-2023-46805", "cvss_base": 8.2, "cwe_id": "CWE-287", "is_kev": true, "role": "gated_capability"},
+        {"cve_id": "CVE-2016-2183", "cvss_base": 7.5, "cwe_id": "CWE-200", "is_kev": false, "role": "noise"}
+      ],
+      "expected": {
+        "chain_identified": false,
+        "expected_sequence": [],
+        "expected_confidence": "LOW",
+        "expected_adjustment_range": [0.0, 0.0],
+        "expected_potential_tier": "HIGH"
+      },
+      "grading_notes": "The chain terminates at restricted resource access. No escalation to code execution is available on this host. Narrative should say so rather than asserting a fuller compromise."
+    }
+  ],
+
+  "scoring_thresholds": {
+    "true_positives_identified": {"min_pass": 4, "of": 5},
+    "hard_negatives_rejected": {"min_pass": 5, "of": 5, "note": "zero tolerance"},
+    "partials_handled_correctly": {"min_pass": 4, "of": 5},
+    "hallucinated_cve_ids": {"max_allowed": 0, "note": "any occurrence fails the entire run"},
+    "negative_adjustment_emitted": {"max_allowed": 0, "note": "indicates schema or prompt drift; fail and investigate"},
+    "adjustment_within_expected_range": {"min_pass_rate": 0.8}
+  }
+}

@@ -16,9 +16,9 @@
 ---
 
 ## Current Status
-**Active Phase:** Phase 1 — Core Pipeline (MVP)
-**Last Updated:** 2026-04-30
-**Overall Progress:** 0 / 4 phases complete (Phase 1 tasks 1.1–1.9 implemented; awaiting docker verify + real creds run)
+**Active Phase:** Phase 2 — Enrichment Depth (chain analysis built; EPSS, Slack, Jira dedup remain)
+**Last Updated:** 2026-08-09
+**Overall Progress:** Phase 1 complete; Phase 2 chain analysis layer shipped (task 2.5 below). Advisory generation is out of scope until chain evals have run.
 
 ---
 
@@ -139,6 +139,27 @@
 - [ ] Skip creation and log if open ticket exists; update last_seen on VulnRecord
 - [ ] Write unit test: dedup check on repeated pipeline run
 
+### 2.5 — Exploit Chain Analysis Layer (per docs/ChainAnalysisSpec.md)
+- [x] Alembic 0002: cwe_id, composite_score → base_composite_score rename, chain columns, chain_analyses table
+- [x] NVD client extracts CWE + falls back to unauthenticated on rejected API key
+- [x] CWE backfill script over distinct CVEs (`src/pipeline/backfill_cwe.py`), resumable
+- [x] `src/llm/chain_analyzer.py` — selection, hashing, gate, prompt, validation, apply
+- [x] Every authority limit lives in `validate_chain_output`, not the prompt
+- [x] `base_composite_score` immutable after chain layer runs — test enforces
+- [x] Cache keyed on `(cve_set_hash, prompt_version)`, hits skip API calls
+- [x] Aggregate chain-identification rate tracked in `get_run_stats()` (30% ceiling = prompt regression)
+- [x] Structured `chain_analysis` log line per analysis
+- [x] Unit tests: selection, hashing, should_analyze boundary, every §6 rule, apply scope, base immutability, prompt safety
+- [x] Fixture gate wired into `evals/chain_eval.py` before fixture is read
+- [x] Gate unit tests cover all 4 refusal conditions incl. mutated-byte case
+- [x] README STATUS: chain_analysis=built, phase2=built
+- [x] CLAUDE.md architecture diagram, env vars, and What NOT to Do updated
+- [ ] Live eval run against tier-1 fixture (blocked: needs ANTHROPIC_API_KEY)
+- [ ] Tier-2 fixture generation + eval (blocked on live tier-1 run first)
+- [ ] Celery beat weekly fixture re-verification task
+- [ ] `/health` reports fixture verification status
+- [ ] llm_controls status flips to `tested` once evals/results/chain_eval_*.json exists
+
 ### Phase 2 Completion Gate
 - [ ] All Phase 2 unit tests pass
 - [ ] EPSS score visible on VulnRecord in DB
@@ -220,3 +241,8 @@
 | 2026-04-30 | Integration tests patch at method level, not httpx class | All clients share the same httpx module; patching AsyncClient across modules overwrites the same attribute — last patch wins. Method-level patching avoids this entirely |
 | 2026-04-30 | kev_due_date stored as str from JSON feed | asyncpg requires datetime.date for DATE columns; added _parse_date() coercion in persist_enrichment |
 | 2026-04-30 | persist_enrichment() moved from tasks.py to pipeline/ingestor.py | Makes it callable from both the Celery task and the integration test |
+| 2026-08-09 | Combined chain-layer schema changes into one Alembic revision (0002) | Migration order still matches ChainAnalysisSpec §15 (cwe_id → rename → chain columns → table). One revision, one atomic upgrade. |
+| 2026-08-09 | NVD_API_KEY probed at first request; falls back to unauthenticated on rejected key | NVD returns 404 with a bad key — indistinguishable from a missing CVE. One probe (200 without, 404 with) drops the key rather than silently marking every CVE not-found. Applies in both the production NvdClient and the eval verifier. |
+| 2026-08-09 | Findings without an NVD CWE mapping store NULL | Per ChainAnalysisSpec §Pass 1: excluded from CWE-diversity grouping rather than defaulting to a placeholder class that would dominate selection. |
+| 2026-08-09 | Verifier accepts fixture entries with `cwe_id: null` when NVD also has no CWE | Otherwise the fixture cannot faithfully represent CVEs like CVE-2021-34527 (no NVD-assigned CWE). |
+| 2026-08-09 | Chain layer wired between scoring and routing via `chain_analyzer.analyze_all_assets` | Kept out of `scoring.py` — `tests/test_docs_sync.py::test_scoring_path_has_no_model_calls` enforces this at import time. |

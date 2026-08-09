@@ -19,6 +19,7 @@ dependencies = [
     "python-json-logger==2.0.7",
     "pydantic-settings==2.6.1",
     "tenacity==9.0.0",
+    "anthropic>=0.42.0",
 ]
 
 [project.optional-dependencies]

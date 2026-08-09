@@ -82,7 +82,10 @@ def build_ticket_payload(record: dict[str, Any]) -> dict[str, Any]:
     epss_pct = record.get("epss_percentile", "N/A")
     kev = "Yes" if record.get("is_kev") else "No"
     kev_date = record.get("kev_due_date", "N/A")
-    score = record.get("composite_score", "N/A")
+    base = record.get("base_composite_score", "N/A")
+    adjusted = record.get("chain_adjusted_score", base)
+    chain_adj = record.get("chain_adjustment", 0.0)
+    chain_tier = record.get("chain_potential_tier") or "—"
     first_seen = record.get("first_seen", "N/A")
     owner = record.get("owner_team", "N/A")
     label = f"vuln-agent-{cve}-{record.get('asset_id', '')}"
@@ -101,7 +104,10 @@ def build_ticket_payload(record: dict[str, Any]) -> dict[str, Any]:
                     _table_row("EPSS Probability", f"{epss} ({epss_pct}%ile)"),
                     _table_row("CISA KEV", kev),
                     _table_row("KEV Due Date", str(kev_date)),
-                    _table_row("Composite Score", str(score)),
+                    _table_row("Base Composite Score", str(base)),
+                    _table_row("Chain Adjustment", f"+{chain_adj}"),
+                    _table_row("Chain-Adjusted Score", str(adjusted)),
+                    _table_row("Chain Potential Tier", chain_tier),
                     _table_row("First Seen", str(first_seen)),
                     _table_row("Asset Owner", str(owner)),
                 ],

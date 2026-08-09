@@ -7,8 +7,11 @@ from src.clients.nvd import NvdClient
 
 
 @pytest.fixture(autouse=True)
-def reset_nvd_cache():
+def reset_nvd_cache(monkeypatch):
     nvd_module._NVD_CACHE.clear()
+    # Suppress the settings-driven API key so _validate_key_once does not
+    # inflate the mocked call count with a probe request.
+    monkeypatch.setattr(nvd_module.settings, "nvd_api_key", "")
     yield
 
 
@@ -80,4 +83,4 @@ async def test_v2_only_cve_returns_none_scores():
         client = NvdClient()
         result = await client.get_cvss("CVE-2005-0001")
 
-    assert result == {"cvss_base_score": None, "cvss_vector": None}
+    assert result == {"cvss_base_score": None, "cvss_vector": None, "cwe_id": None}

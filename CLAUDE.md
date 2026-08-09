@@ -49,8 +49,14 @@ Tenable.io API
   └── Asset CMDB lookup  → criticality tier, internet_facing, owner
      │
      ▼
-[Risk Scoring Engine]  ←── composite score formula (see SolutionDesign.md)
+[Risk Scoring Engine]  ←── deterministic; writes base_composite_score (immutable)
      │
+     ▼
+[Chain Analysis Layer]  ←── Phase 2. Bounded (+2.0 cap) and escalate-only.
+     │                      Reasons over the CVE set per asset; writes to
+     │                      chain_adjustment / chain_adjusted_score. Base is
+     │                      never overwritten. Runs only when
+     │                      CHAIN_ANALYSIS_ENABLED=true (default: false).
      ▼
 [Triage Router]
   ├── CRITICAL/HIGH → Jira ticket + Slack alert (immediate)
@@ -143,6 +149,20 @@ CMDB_CSV_PATH=data/assets.csv
 
 # --- Pipeline Schedule ---
 PIPELINE_SCHEDULE_HOURS=1
+
+# --- Chain Analysis Layer (Phase 2, opt-in) ---
+ANTHROPIC_API_KEY=
+CHAIN_ANALYSIS_ENABLED=false
+CHAIN_MIN_FINDINGS=2
+CHAIN_MIN_SEVERITY=MEDIUM
+CHAIN_MAX_FINDINGS_PER_PROMPT=40
+CHAIN_MAX_ADJUSTMENT=2.0
+CHAIN_MODEL=claude-haiku-4-5
+CHAIN_PROMPT_VERSION=v1
+
+# --- Fixture Verification (eval gate) ---
+FIXTURE_VERIFICATION_MAX_AGE_DAYS=30
+FIXTURE_VERIFICATION_SCHEDULE_DAYS=7
 ```
 
 ---
@@ -184,3 +204,6 @@ for the user to fill in their actual VM hostnames and IPs.
 - Do NOT delete records — use `is_active=False` flag for resolved/accepted vulns
 - Do NOT skip asset criticality lookup — if CMDB is unavailable, default to Tier 2 (not Tier 4)
 - Do NOT change the composite score formula without updating this doc and tests
+- Do NOT overwrite `base_composite_score` from any layer — it is the immutable audit anchor
+- Do NOT put chain-layer authority limits into the prompt — they live in `validate_chain_output` so `CHAIN_MAX_ADJUSTMENT` can be tightened at runtime without a prompt change
+- Do NOT feed plugin_output, banners, hostnames, or IPs into the chain analysis prompt — inputs are CVE, CVSS vector, CWE only

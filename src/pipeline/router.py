@@ -39,6 +39,8 @@ async def route(record: dict[str, Any]) -> dict[str, Any]:
 
 async def _dry_run_route(record: dict[str, Any]) -> dict[str, Any]:
     payload = build_ticket_payload(record)
+    base = record.get("base_composite_score")
+    adjusted = record.get("chain_adjusted_score", base)
     log_entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "dry_run": True,
@@ -46,7 +48,10 @@ async def _dry_run_route(record: dict[str, Any]) -> dict[str, Any]:
         "priority": record.get("priority_tier"),
         "cve_id": record.get("cve_id"),
         "asset_hostname": record.get("asset_hostname"),
-        "composite_score": record.get("composite_score"),
+        "base_composite_score": base,
+        "chain_adjustment": record.get("chain_adjustment", 0.0),
+        "chain_adjusted_score": adjusted,
+        "chain_potential_tier": record.get("chain_potential_tier"),
         "jira_payload": payload,
     }
     _write_output_log(log_entry)

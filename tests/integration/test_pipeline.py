@@ -104,16 +104,22 @@ async def test_full_pipeline_dry_run(tmp_path, monkeypatch):
             run.findings_enriched = len(enriched)
             await session.commit()
 
-    # Verify rows in DB
+    # Verify rows in DB — filter by the test asset_id prefix so an already-
+    # populated DB (from a live pipeline run) does not skew the count.
     async with AsyncSessionLocal() as session:
-        result = await session.execute(select(VulnRecord))
+        result = await session.execute(
+            select(VulnRecord).where(VulnRecord.asset_id.like("asset-%"))
+        )
         rows = result.scalars().all()
         assert len(rows) == 3
 
         kev_row = next(r for r in rows if r.cve_id == "CVE-2021-44228")
         assert kev_row.is_kev is True
         assert kev_row.priority_tier in ("HIGH", "CRITICAL")
-        assert kev_row.composite_score is not None
+        assert kev_row.base_composite_score is not None
+        # base_composite_score is the immutable anchor. Chain-adjusted
+        # score defaults to base when no chain analysis has run.
+        assert kev_row.chain_adjusted_score == kev_row.base_composite_score
 
     # Verify dry-run log has entries for non-LOW findings
     with open(log_path) as f:
@@ -144,7 +150,11 @@ async def test_pipeline_upsert_idempotent(tmp_path, monkeypatch):
                 await ingest(session)
 
     async with AsyncSessionLocal() as session:
-        result = await session.execute(select(func.count()).select_from(VulnRecord))
+        result = await session.execute(
+            select(func.count())
+            .select_from(VulnRecord)
+            .where(VulnRecord.asset_id.like("asset-%"))
+        )
         count = result.scalar()
 
     assert count == 3  # not 6 — upsert is idempotent

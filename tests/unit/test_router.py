@@ -27,7 +27,9 @@ def sample_critical_record():
         "cvss_base_score": 10.0,
         "epss_score": 0.97,
         "is_kev": True,
-        "composite_score": 10.0,
+        "base_composite_score": 10.0,
+        "chain_adjusted_score": 10.0,
+        "chain_adjustment": 0.0,
         "priority_tier": "CRITICAL",
         "asset_criticality": 1,
         "owner_team": "web-team",
@@ -53,7 +55,8 @@ async def test_low_non_kev_skipped(force_dry_run):
         "plugin_name": "Low finding",
         "priority_tier": "LOW",
         "is_kev": False,
-        "composite_score": 1.5,
+        "base_composite_score": 1.5,
+        "chain_adjusted_score": 1.5,
     }
     result = await router_module.route(record)
     assert result["jira_status"] == "SKIPPED"
